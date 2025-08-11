@@ -1,0 +1,488 @@
+
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>One Piece — Lucky Wheel (Mobile)</title>
+<style>
+  :root{--bg:#0b1020;--panel:#0f1724;--accent:#f5a623;--muted:#9aa7bf;--card:#0b1220;--glass: rgba(255,255,255,0.03);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#041027 0%, #071425 100%);color:#e6eef6;}
+  .wrap{max-width:980px;margin:0 auto;padding:16px;}
+  header{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+  header h1{font-size:20px;margin:0}
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:12px}
+  @media (max-width:880px){.grid{grid-template-columns:1fr} .right{order:2}}
+  .card{background:var(--panel);border-radius:12px;padding:12px;box-shadow:0 4px 20px rgba(2,6,23,.6);}
+  .wheel-wrap{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}
+  .wheel{width:280px;height:280px;border-radius:50%;position:relative;overflow:hidden;background:conic-gradient(#111,#122);display:flex;align-items:center;justify-content:center}
+  .wheel canvas{width:100%;height:100%;display:block}
+  .spin-btn{display:inline-block;margin-top:8px;background:linear-gradient(180deg,var(--accent),#d07b18);color:#08101a;padding:8px 12px;border-radius:10px;font-weight:700;box-shadow:0 6px 14px rgba(245,166,35,.12);border:none}
+  .small{font-size:13px;color:var(--muted)}
+  .result{margin-top:8px;background:var(--glass);padding:8px;border-radius:8px;font-weight:600}
+  .sheet{display:flex;flex-direction:column;gap:6px}
+  label.small{font-size:12px;color:var(--muted)}
+  .statbar{background:rgba(255,255,255,0.05);height:12px;border-radius:8px;overflow:hidden}
+  .statval{height:100%;background:linear-gradient(90deg,#ffd6a8,#ff8b4f);width:40%}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 10px;border-radius:9px;color:inherit}
+  .danger{border-color:#b95b5b}
+  footer{margin-top:12px;font-size:12px;color:var(--muted);text-align:center}
+  .top-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .field{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:8px;border-radius:8px}
+  .small-muted{font-size:12px;color:var(--muted)}
+  input[type="number"]{width:80px;padding:6px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+  textarea{width:100%;height:80px;border-radius:8px;padding:8px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>One Piece — Lucky Wheel</h1>
+      <div class="small-muted">Mehrere Räder, Trainings-, Missions- und Fortschritts‑System — direkt im Browser (mobilfreundlich).</div>
+    </div>
+    <div style="margin-left:auto" class="small-muted">Speichert lokal im Browser</div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <div class="top-row">
+          <div><strong>Wähle ein Rad & spinne</strong><div class="small">Dreh nacheinander Rasse, Haki, Teufelsfrucht, Fraktion, Größe, Stärke</div></div>
+          <div><button class="btn" id="resetBtn">Reset Charakter</button></div>
+        </div>
+
+        <div style="margin-top:10px" id="wheels" class="wheel-wrap">
+          <!-- wheels created by JS -->
+        </div>
+
+        <div style="margin-top:12px" class="field">
+          <strong>Aktionen</strong>
+          <div style="margin-top:8px" class="controls">
+            <button class="btn" id="trainBtn">Haki trainieren</button>
+            <button class="btn" id="missionBtn">Mission starten</button>
+            <button class="btn" id="exportBtn">Charakter exportieren (JSON)</button>
+            <button class="btn" id="shareBtn">Share (Text kopieren)</button>
+          </div>
+          <div class="small-muted" style="margin-top:8px">Tipp: erst alle Räder drehen, dann trainieren und Missionen machen.</div>
+        </div>
+
+        <div style="margin-top:10px" class="field">
+          <strong>Log</strong>
+          <div id="log" style="max-height:120px;overflow:auto;margin-top:8px;font-size:13px"></div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="card">
+        <strong>Handbuch / Regeln (Kurz)</strong>
+        <ol style="padding-left:16px;margin:8px 0;color:var(--muted)">
+          <li>Spin jedes Rad einmal (oder wiederholen für neue Ergebnisse).</li>
+          <li>Stärke ist 1–100. Haki‑Level 0–100. Teufelsfrucht & Rasse beeinflussen die Größe/Stat-Range.</li>
+          <li>Training erhöht Haki mit zufälligem Effekt — höhere Chancen für mächtige Missionen.</li>
+          <li>Missions-Erfolg basiert auf Stärke + Haki minus Missionsschwierigkeit.</li>
+          <li>Erfolg erhöht Kopfgeld; Fehlschlag kann Schaden oder Tod bringen.</li>
+        </ol>
+      </div>
+    </div>
+
+    <aside class="right card">
+      <strong>Charakterblatt</strong>
+      <div id="sheet" class="sheet" style="margin-top:8px">
+        <div><span class="small-muted">Name</span><div id="name" style="font-weight:700">Unbenannt</div></div>
+        <div><span class="small-muted">Rasse</span><div id="race">—</div></div>
+        <div><span class="small-muted">Fraktion</span><div id="faction">—</div></div>
+        <div><span class="small-muted">Teufelsfrucht</span><div id="df">—</div></div>
+        <div><span class="small-muted">Größe</span><div id="size">—</div></div>
+        <div><span class="small-muted">Stärke</span><div id="strength">—</div></div>
+
+        <div style="margin-top:6px"><label class="small-muted">Haki</label>
+          <div id="hakiList"></div>
+        </div>
+
+        <div style="margin-top:6px"><label class="small-muted">Kopfgeld</label><div id="bounty" style="font-weight:800">—</div></div>
+        <div style="margin-top:6px"><label class="small-muted">Status</label><div id="alive" style="font-weight:800">—</div></div>
+
+        <div style="margin-top:8px" class="field">
+          <label class="small-muted">Anmerkung / Hintergrund</label>
+          <textarea id="bio" placeholder="Kurzbeschreibung / Crew / Ziele..."></textarea>
+        </div>
+
+        <div style="margin-top:8px" class="controls">
+          <button class="btn" id="saveBtn">Speichern</button>
+          <button class="btn" id="loadBtn">Laden</button>
+          <button class="btn danger" id="clearStorageBtn">Lokale Daten löschen</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="small-muted">Erstellt von deinem ChatGPT — öffne die Datei im Mobil‑Browser, speichere und viel Spaß!</footer>
+</div>
+
+<script>
+// ------- Daten / Presets -------
+const presets = {
+  races: ["Mensch","Fischmensch","Mink","Himmelsmensch","Riese","Cyborg","Antiker Typ","Mysteriös"],
+  haki: ["Keine","Kenbunshoku (Observation)","Busoshoku (Armament)","Haoshoku (Conqueror)","Observation + Armament","Observation + Conqueror","Armament + Conqueror","Alle drei"],
+  devilFruits: ["Keine","Paramecia","Zoan","Logia","Mythische Zoan","Antike Zoan","Künstlich"],
+  factions: ["Piraten","Marine","Revolutionäre","Kopfgeldjäger","Weltregierung","Söldner","Crewloser Einzelgänger"],
+  sizes: ["Sehr klein","Klein","Durchschnitt","Groß","Sehr groß","Riese"],
+  strengths: Array.from({length:20},(_,i)=>("" + (5 + i*5))) // will randomize later 5-100
+}
+
+// Utilities
+function rnd(max){return Math.floor(Math.random()*max)}
+function pick(arr){return arr[rnd(arr.length)]}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+
+// Character state
+let character = {
+  name: "Unbenannt",
+  race: null, faction: null, devilFruit: null,
+  sizeDesc: null, heightCm: null,
+  strength: null, bounty:0, alive:true,
+  haki: {}, bio: ""
+};
+
+// Logging
+function log(msg){ const el = document.getElementById('log'); const t = document.createElement('div'); t.textContent = new Date().toLocaleTimeString() + " — " + msg; el.prepend(t); while(el.children.length>200) el.removeChild(el.lastChild) }
+
+// Save / Load localStorage
+function saveLocal(){
+  localStorage.setItem('op_character_v1', JSON.stringify(character));
+  localStorage.setItem('op_bio', document.getElementById('bio').value);
+  log("Charakter gespeichert.");
+}
+function loadLocal(){
+  const d = localStorage.getItem('op_character_v1');
+  if(!d){ log("Keine gespeicherten Daten gefunden."); return false; }
+  character = JSON.parse(d);
+  document.getElementById('bio').value = localStorage.getItem('op_bio') || "";
+  renderSheet();
+  log("Charakter geladen.");
+  return true;
+}
+function clearLocal(){ localStorage.removeItem('op_character_v1'); localStorage.removeItem('op_bio'); log("Lokaler Speicher gelöscht."); character = {name:"Unbenannt",race:null,faction:null,devilFruit:null,sizeDesc:null,heightCm:null,strength:null,bounty:0,alive:true,haki:{},bio:""}; renderSheet(); renderWheels(); }
+
+// Build wheels dynamically
+const wheelConfigs = [
+  {id:'race', title:'Rasse', options:presets.races},
+  {id:'haki', title:'Haki', options:presets.haki},
+  {id:'df', title:'Teufelsfrucht', options:presets.devilFruits},
+  {id:'faction', title:'Fraktion', options:presets.factions},
+  {id:'size', title:'Größe', options:presets.sizes},
+  {id:'strength', title:'Stärke (1-100)', options: Array.from({length:20},(_,i)=>(5 + i*5).toString())}
+];
+
+function createWheel(cfg){
+  const container = document.createElement('div');
+  container.style.minWidth = '280px';
+  container.style.flex = '0 0 280px';
+  container.className = 'field';
+  const title = document.createElement('div');
+  title.innerHTML = `<strong>${cfg.title}</strong>`;
+  container.appendChild(title);
+  const wdiv = document.createElement('div');
+  wdiv.className = 'wheel';
+  const canvas = document.createElement('canvas');
+  canvas.width = 700; canvas.height = 700;
+  wdiv.appendChild(canvas);
+  container.appendChild(wdiv);
+  const btn = document.createElement('button');
+  btn.className = 'spin-btn';
+  btn.textContent = 'Drehen';
+  container.appendChild(btn);
+  const res = document.createElement('div');
+  res.className = 'result';
+  res.textContent = "—";
+  container.appendChild(res);
+
+  // draw function
+  const ctx = canvas.getContext('2d');
+  function drawWheel(offset = 0){
+    const opts = cfg.options;
+    const n = opts.length;
+    const cx = canvas.width/2, cy = canvas.height/2, r = Math.min(cx,cy)-10;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for(let i=0;i<n;i++){
+      const a1 = (i/n)*Math.PI*2 + offset;
+      const a2 = ((i+1)/n)*Math.PI*2 + offset;
+      // simple color by hue
+      ctx.beginPath();
+      ctx.moveTo(cx,cy);
+      ctx.arc(cx,cy,r,a1,a2);
+      ctx.closePath();
+      const hue = Math.round((i/n)*360);
+      ctx.fillStyle = `hsl(${hue} 65% 35% / 0.9)`;
+      ctx.fill();
+      ctx.save();
+      ctx.translate(cx,cy);
+      const mid = (a1+a2)/2;
+      ctx.rotate(mid);
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.font = "bold 18px system-ui, Arial";
+      ctx.textAlign = "right";
+      ctx.fillText(opts[i].toString().slice(0,20), r-12, 8);
+      ctx.restore();
+    }
+    // center circle
+    ctx.beginPath(); ctx.arc(cx,cy,60,0,Math.PI*2); ctx.fillStyle="rgba(2,6,12,0.6)"; ctx.fill();
+    // pointer
+    ctx.fillStyle = "rgba(255,255,255,0.95)";
+    ctx.beginPath(); ctx.moveTo(canvas.width-12,cy-12); ctx.lineTo(canvas.width-2,cy); ctx.lineTo(canvas.width-12,cy+12); ctx.fill();
+  }
+
+  drawWheel();
+
+  let spinning = false;
+  btn.addEventListener('click', ()=>{
+    if(spinning) return;
+    spinning = true;
+    const n = cfg.options.length;
+    // random target index
+    const target = rnd(n);
+    const spins = 4 + rnd(4); // full spins
+    const finalAngle = (1 - target/n) * Math.PI*2; // align segment to pointer at right
+    const start = performance.now();
+    const duration = 1500 + rnd(1000);
+    const startOffset = 0;
+    function animate(now){
+      const t = Math.min(1,(now-start)/duration);
+      // ease out
+      const ease = 1 - Math.pow(1-t,3);
+      const current = (spins * Math.PI*2 * ease) + (finalAngle * ease);
+      drawWheel(current + startOffset);
+      if(t<1) requestAnimationFrame(animate);
+      else{
+        spinning=false;
+        const chosen = cfg.options[(n - target) % n]; // index mapping due to pointer position
+        res.textContent = chosen;
+        onWheelResult(cfg.id, chosen);
+      }
+    }
+    requestAnimationFrame(animate);
+  });
+
+  return container;
+}
+
+function renderWheels(){
+  const wrapper = document.getElementById('wheels');
+  wrapper.innerHTML='';
+  wheelConfigs.forEach(cfg=>wrapper.appendChild(createWheel(cfg)));
+}
+renderWheels();
+
+// Handle results and character creation logic
+function onWheelResult(id, val){
+  if(id==='race'){ character.race = val; character.heightCm = computeHeight(val); character.sizeDesc = character.heightCm + " cm ("+val+")"; log("Rasse gesetzt: "+val); }
+  if(id==='haki'){
+    character.haki = buildHakiFromChoice(val);
+    log("Haki gesetzt: "+val);
+  }
+  if(id==='df'){ character.devilFruit = val; log("Teufelsfrucht: "+val); }
+  if(id==='faction'){ character.faction = val; log("Fraktion: "+val); }
+  if(id==='size'){ // size descriptor -> nudge height
+    character.sizeDesc = val;
+    character.heightCm = computeHeightFromDesc(val, character.race);
+    log("Größe gesetzt: "+val+" / "+character.heightCm+" cm"); 
+  }
+  if(id==='strength'){ const s = Math.max(1, Math.min(100, parseInt(val))); character.strength = s; log("Stärke gesetzt: "+s); }
+  // compute bounty baseline
+  computeBounty();
+  renderSheet();
+}
+
+function computeHeight(race){
+  // approximate ranges per race when chosen via race wheel
+  const ranges = {
+    "Mensch":[150,200],
+    "Fischmensch":[180,260],
+    "Mink":[140,190],
+    "Himmelsmensch":[140,180],
+    "Riese":[700,1200],
+    "Cyborg":[150,210],
+    "Antiker Typ":[160,300],
+    "Mysteriös":[100,400]
+  };
+  const r = ranges[race] || [140,200];
+  return Math.floor(r[0] + Math.random()*(r[1]-r[0]));
+}
+function computeHeightFromDesc(desc, race){
+  if(!race) return desc==='Riese'?800: Math.floor(150 + Math.random()*90);
+  if(desc==='Sehr klein') return Math.floor(100 + Math.random()*20);
+  if(desc==='Klein') return Math.floor(140 + Math.random()*20);
+  if(desc==='Durchschnitt') return Math.floor(160 + Math.random()*40);
+  if(desc==='Groß') return Math.floor(180 + Math.random()*60);
+  if(desc==='Sehr groß') return Math.floor(220 + Math.random()*120);
+  if(desc==='Riese') return Math.floor(700 + Math.random()*600);
+  return computeHeight(race);
+}
+
+function buildHakiFromChoice(choice){
+  const h = {observation:0,armament:0,conqueror:0};
+  if(choice.includes("Keine")) return h;
+  if(choice.includes("Observation")) h.observation = 20 + rnd(30);
+  if(choice.includes("Kenbunshoku") || choice.includes("Observation")) h.observation = Math.max(h.observation, 20 + rnd(30));
+  if(choice.includes("Armament") || choice.includes("Busoshoku")) h.armament = 20 + rnd(30);
+  if(choice.includes("Conqueror") || choice.includes("Haoshoku")) h.conqueror = 10 + rnd(25);
+  if(choice.includes("Alle drei")) { h.observation = 25 + rnd(40); h.armament = 25 + rnd(40); h.conqueror = 20 + rnd(40); }
+  if(choice.includes("+")){ // combos
+    if(choice.includes("Observation")) h.observation = 25 + rnd(35);
+    if(choice.includes("Armament")) h.armament = 25 + rnd(35);
+    if(choice.includes("Conqueror")) h.conqueror = 15 + rnd(35);
+  }
+  // clamp
+  h.observation = clamp(Math.round(h.observation),0,100);
+  h.armament = clamp(Math.round(h.armament),0,100);
+  h.conqueror = clamp(Math.round(h.conqueror),0,100);
+  return h;
+}
+
+function computeBounty(){
+  const base = (character.strength || 10) * 1000;
+  const hakiSum = (character.haki.observation||0) + (character.haki.armament||0) + (character.haki.conqueror||0);
+  let dfBonus = 0;
+  if(character.devilFruit && character.devilFruit!=="Keine"){
+    dfBonus = 20000 + rnd(40000);
+  }
+  let raceBonus = 0;
+  if(character.race==="Riese") raceBonus = 50000;
+  if(character.race==="Cyborg") raceBonus = 10000;
+  const bounty = Math.max(0, Math.round(base + hakiSum*800 + dfBonus + raceBonus + rnd(50000)));
+  character.bounty = bounty;
+  return bounty;
+}
+
+function renderSheet(){
+  document.getElementById('name').textContent = character.name || "Unbenannt";
+  document.getElementById('race').textContent = character.race || "—";
+  document.getElementById('faction').textContent = character.faction || "—";
+  document.getElementById('df').textContent = character.devilFruit || "—";
+  document.getElementById('size').textContent = character.sizeDesc || (character.heightCm ? character.heightCm+" cm":"—");
+  document.getElementById('strength').textContent = character.strength || "—";
+  document.getElementById('bounty').textContent = character.bounty ? character.bounty.toLocaleString() + " Berry" : "—";
+  document.getElementById('alive').textContent = character.alive ? "Lebendig" : "Tot";
+  const hakiList = document.getElementById('hakiList'); hakiList.innerHTML='';
+  if(!character.haki || Object.keys(character.haki).length===0) { hakiList.textContent = "—"; return; }
+  for(const k of ['observation','armament','conqueror']){
+    const v = character.haki[k] || 0;
+    const row = document.createElement('div');
+    row.innerHTML = `<div style="display:flex;justify-content:space-between"><div class="small-muted">${k[0].toUpperCase()+k.slice(1)}</div><div>${v}</div></div>`;
+    const bar = document.createElement('div'); bar.className='statbar'; const inner = document.createElement('div'); inner.className='statval'; inner.style.width = Math.round(v) + '%'; bar.appendChild(inner); row.appendChild(bar);
+    hakiList.appendChild(row);
+  }
+}
+
+// Actions: train Haki
+document.getElementById('trainBtn').addEventListener('click', ()=>{
+  if(!character.alive){ log("Du bist tot — kannst nicht trainieren."); return; }
+  if(!character.haki) character.haki = {observation:0,armament:0,conqueror:0};
+  const chosen = prompt("Welches Haki willst du trainieren? (observation / armament / conqueror / alle)","observation");
+  if(!chosen) return;
+  let minutes = parseInt(prompt("Wieviele Minuten trainieren? (z.B. 30)","30"));
+  if(!minutes || minutes<=0) minutes = 30;
+  const mult = Math.sqrt(minutes/30);
+  let gains = {observation:0,armament:0,conqueror:0};
+  if(chosen.includes('alle')){
+    gains.observation = Math.round((2 + rnd(6))*mult + Math.random()*3);
+    gains.armament = Math.round((2 + rnd(6))*mult + Math.random()*3);
+    gains.conqueror = Math.round((1 + rnd(4))*mult + Math.random()*2);
+  } else {
+    if(chosen.includes('obs')||chosen.includes('observation')) gains.observation = Math.round((5 + rnd(10))*mult);
+    if(chosen.includes('arm')||chosen.includes('armament')) gains.armament = Math.round((5 + rnd(10))*mult);
+    if(chosen.includes('con')||chosen.includes('conqueror')) gains.conqueror = Math.round((2 + rnd(8))*mult);
+  }
+  // apply
+  character.haki.observation = clamp((character.haki.observation||0) + gains.observation, 0, 100);
+  character.haki.armament = clamp((character.haki.armament||0) + gains.armament, 0, 100);
+  character.haki.conqueror = clamp((character.haki.conqueror||0) + gains.conqueror, 0, 100);
+  log(`Training: +${gains.observation} Obs, +${gains.armament} Arm, +${gains.conqueror} Conq (Training ${minutes}min)`);
+  computeBounty();
+  renderSheet();
+});
+
+// Missions
+const missions = [
+  {name:"Kleiner Überfall", diff:20, reward:5000},
+  {name:"Begleitschutz / Konvoi", diff:30, reward:12000},
+  {name:"Konfrontation mit Banditen", diff:40, reward:30000},
+  {name:"Angriff auf Marine‑Stützpunkt", diff:65, reward:90000},
+  {name:"Kopfgeldjagd auf VIP", diff:80, reward:200000},
+  {name:"Feldzug gegen feindliche Crew", diff:90, reward:500000}
+];
+
+document.getElementById('missionBtn').addEventListener('click', ()=>{
+  if(!character.alive){ log("Du bist tot — kannst keine Missionen starten."); return; }
+  const idx = rnd(missions.length);
+  const m = missions[idx];
+  // success chance = based on strength + hakiSum - diff
+  const hakiSum = (character.haki.observation||0) + (character.haki.armament||0) + (character.haki.conqueror||0);
+  const power = (character.strength || 10) * 0.8 + hakiSum * 0.5 + (character.devilFruit && character.devilFruit!=="Keine" ? 20 : 0);
+  let chance = clamp(40 + (power - m.diff) , 5, 95); // 40 baseline
+  const roll = Math.random()*100;
+  log(`Mission: ${m.name} (Diff ${m.diff}) — Erfolgschance ${Math.round(chance)}% — Roll ${roll.toFixed(1)}`);
+  if(roll < chance){
+    // success
+    const gain = Math.round(m.reward + (power*1000) + Math.random()*50000);
+    character.bounty += gain;
+    const fame = Math.round(gain/1000);
+    log(`Erfolg! +${gain.toLocaleString()} Berry (Kopfgeld steigt). Ruhm +${fame}.`);
+    // small chance to change faction reputation / become wanted: if pirate and success on big mission increase
+    if(m.diff>70 && character.faction==="Marine"){
+      // rare: promoted or dishonored? random event
+      if(Math.random()<0.08){ character.faction = "Revolutionäre"; log("Spezialereignis: Dein Einsatz lockt Revolutionäre an — Fraktion wechselt.") }
+    }
+    // small rare legendary find
+    if(Math.random()<0.03){ character.strength = clamp(character.strength + 5 + rnd(6),1,100); log("Legendärer Fund! Stärke steigt leicht.") }
+  } else {
+    // failure
+    const damage = 5 + rnd(25);
+    character.strength = clamp((character.strength||10) - damage, 1, 100);
+    const pDie = 0.04 + (m.diff - power)/200;
+    if(Math.random() < pDie){
+      character.alive = false;
+      log(`Mission fehlgeschlagen — kritische Verletzung. Du bist gestorben.`);
+    } else {
+      log(`Mission fehlgeschlagen — Stärke -${damage}.`);
+      // small chance bounty increases if you became notorious
+      if(Math.random()<0.25){ const extra = 10000 + rnd(40000); character.bounty += extra; log("Nachwehen: Dein Kopfgeld erhöht sich um "+extra.toLocaleString()+" Berry."); }
+    }
+  }
+  renderSheet();
+});
+
+// Export / share
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const data = JSON.stringify(character, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = (character.name||'onepiece_character') + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  log("Exportierte Charakter‑JSON heruntergeladen.");
+});
+
+document.getElementById('shareBtn').addEventListener('click', ()=>{
+  const text = buildShareText();
+  navigator.clipboard?.writeText(text).then(()=>{ log("Zusammenfassung in die Zwischenablage kopiert."); alert("Zusammenfassung kopiert — jetzt einfügen (z.B. TikTok/Beschreibung)"); }, ()=>{ prompt("Kopiere den Text manuell:", text); });
+});
+
+function buildShareText(){
+  return `Name: ${character.name || 'Unbenannt'}\nRasse: ${character.race||'—'}\nFraktion: ${character.faction||'—'}\nTeufelsfrucht: ${character.devilFruit||'—'}\nGröße: ${character.heightCm ? character.heightCm+' cm' : (character.sizeDesc||'—')}\nStärke: ${character.strength||'—'}\nHaki: Obs ${character.haki.observation||0}, Arm ${character.haki.armament||0}, Conq ${character.haki.conqueror||0}\nKopfgeld: ${character.bounty ? character.bounty.toLocaleString() + ' Berry' : '—'}\nStatus: ${character.alive ? 'Lebendig' : 'Tot'}\n---\nBio: ${document.getElementById('bio').value||''}`;
+}
+
+// UI bind
+document.getElementById('saveBtn').addEventListener('click', ()=>{ character.bio = document.getElementById('bio').value; saveLocal(); renderSheet(); });
+document.getElementById('loadBtn').addEventListener('click', ()=>{ loadLocal(); });
+document.getElementById('clearStorageBtn').addEventListener('click', ()=>{ if(confirm("Lokale Daten wirklich löschen?")) clearLocal(); });
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{ if(confirm("Charakter komplett zurücksetzen?")){ character = {name:"Unbenannt",race:null,faction:null,devilFruit:null,sizeDesc:null,heightCm:null,strength:null,bounty:0,alive:true,haki:{}}; document.getElementById('bio').value=''; renderSheet(); renderWheels(); log("Charakter zurückgesetzt."); }});
+
+// load existing if any
+window.addEventListener('load', ()=>{ if(loadLocal()) log("Automatisch gespeicherten Charakter geladen."); else renderSheet(); });
+</script>
+</body>
+</html>
